@@ -1024,7 +1024,10 @@ function xmldb_zoom_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2025050900, 'zoom');
     }
 
-    if ($oldversion < 2026102700) {
+    // RSMAX adaptation: every change is idempotent because a site can arrive here from the community
+    // release (schema missing) or from an earlier RSMAX build (schema already present).
+    if ($oldversion < 2026110601) {
+        // Corporate rooms.
         $table = new xmldb_table('zoom');
         $field = new xmldb_field('corporatepool', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
         if (!$dbman->field_exists($table, $field)) {
@@ -1046,11 +1049,8 @@ function xmldb_zoom_upgrade($oldversion) {
         if (!$dbman->index_exists($table, $index)) {
             $dbman->add_index($table, $index);
         }
-        upgrade_mod_savepoint(true, 2026102700, 'zoom');
-    }
 
-    if ($oldversion < 2026103000) {
-        $table = new xmldb_table('zoom');
+        // Completion by attendance minutes.
         $field = new xmldb_field('completionattendance', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
@@ -1060,7 +1060,8 @@ function xmldb_zoom_upgrade($oldversion) {
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
-        upgrade_mod_savepoint(true, 2026103000, 'zoom');
+
+        upgrade_mod_savepoint(true, 2026110601, 'zoom');
     }
 
     return true;

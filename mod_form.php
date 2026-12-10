@@ -882,6 +882,18 @@ class mod_zoom_mod_form extends moodleform_mod {
      */
     public function definition_after_data() {
         parent::definition_after_data();
+
+        // Hidden elements cannot render the array values submitted for breakout rooms.
+        foreach (['rooms', 'roomsparticipants', 'roomsgroups'] as $fieldname) {
+            if ($this->_form->elementExists($fieldname)) {
+                $element = $this->_form->getElement($fieldname);
+                if (is_array($element->getValue())) {
+                    $element->setValue('');
+                }
+            }
+        }
+
+        // RSMAX: corporate rooms only refresh the room availability labels.
         if (\mod_zoom\local\corporate_pool::applies($this->current)) {
             $mform = $this->_form;
             $start = (int) $mform->exportValue('start_time');
@@ -900,16 +912,6 @@ class mod_zoom_mod_form extends moodleform_mod {
                 }
             }
             return;
-        }
-
-        // Hidden elements cannot render the array values submitted for breakout rooms.
-        foreach (['rooms', 'roomsparticipants', 'roomsgroups'] as $fieldname) {
-            if ($this->_form->elementExists($fieldname)) {
-                $element = $this->_form->getElement($fieldname);
-                if (is_array($element->getValue())) {
-                    $element->setValue('');
-                }
-            }
         }
 
         // Get config.

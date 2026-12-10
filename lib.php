@@ -108,7 +108,10 @@ function zoom_add_instance_standard(stdClass $zoom, ?mod_zoom_mod_form $mform = 
     $zoom->course = (int) $zoom->course;
 
     // Only the current user may host; use schedule_for for delegation.
-    $zoom->host_id = zoom_get_user_id();
+    // RSMAX: corporate rooms keep the allowlisted host that corporate_pool::save() set server-side.
+    if (empty($zoom->corporatepool)) {
+        $zoom->host_id = zoom_get_user_id();
+    }
 
     $zoom->breakoutrooms = [];
     if (!empty($zoom->rooms)) {

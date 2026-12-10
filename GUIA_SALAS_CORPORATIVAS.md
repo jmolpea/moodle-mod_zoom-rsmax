@@ -1,8 +1,9 @@
-# Salas corporativas — RSMAX, beta 2
+# Salas corporativas — RSMAX
 
-Adaptación de mod_zoom 5.5.1 (2026082400). Componente: mod_zoom.
-Versión de esta adaptación: 2026103000. Requiere Moodle 4.5 o posterior.
-Validada localmente con Moodle 4.5.15+, PHP 8.3 y MariaDB 10.11.
+Adaptación de mod_zoom 5.5.2 (2026110600). Componente: mod_zoom.
+Versión de esta adaptación: v5.5.2-rsmax.1 (2026110601). Requiere Moodle 4.5 o posterior.
+Validada localmente con Moodle 4.5.17, PHP 8.3 y MariaDB 10.11.
+Incluye todas las correcciones de la v5.5.2 comunitaria. Mapa de la adaptación y mantenimiento: RSMAX_FORK.md.
 Esta distribución es un fork personalizado, no una versión oficial ni una aprobación del Marketplace.
 
 ## Instalación de prueba
@@ -14,7 +15,7 @@ Esta distribución es un fork personalizado, no una versión oficial ni una apro
 5. Configura las cuentas autorizadas y activa «Salas corporativas para reuniones nuevas».
 
 El ZIP actualiza mod_zoom. No sustituye el módulo de reuniones anterior ni migra sus actividades.
-Una actualización comunitaria posterior puede sobrescribir esta adaptación: revisa y fusiona el código antes de actualizar.
+Una actualización comunitaria posterior puede sobrescribir esta adaptación: antes de actualizar, sigue el procedimiento de RSMAX_FORK.md.
 Para volver a la versión anterior tras migrar el esquema, restaura conjuntamente código y base de datos de la copia.
 
 ## Configuración
@@ -75,12 +76,12 @@ No se han usado credenciales reales ni iniciado reuniones reales durante el desa
 
 Se conservan GPL v3 o posterior y las atribuciones del proyecto original. Las ampliaciones son de RSMAX Consulting, 2026.
 La integración continua incluye lint PHP, Moodle Code Checker, PHPDoc/moodlecheck, validación, savepoints, PHPUnit, Behat y comprobaciones heredadas de plantillas/Grunt.
-La matriz preparada incluye Moodle 4.5 con MariaDB y PostgreSQL, y Moodle 5.1 con MariaDB. Esta matriz no se ha ejecutado en GitHub; la validación local es la descrita en INFORME_VALIDACION.md.
+La matriz preparada es la del proyecto original (Moodle 4.5, 5.2, 5.3 y la rama de desarrollo). Esta matriz no se ha ejecutado en GitHub; la validación local es la descrita en INFORME_VALIDACION.md.
 Para publicar un fork como ficha independiente se necesita un componente único y adaptar tablas, capacidades, rutas y migración. Este paquete conserva mod_zoom deliberadamente para actualizar la instalación existente.
 
-## Finalización por asistencia — beta 2
+## Finalización por asistencia
 
-Activa el seguimiento de finalización en el sitio y en el curso si todavía no está habilitado. Tras actualizar a 2026103000, en la actividad abre «Finalización de actividad» y selecciona el seguimiento automático por condiciones. Activa «Requerir asistencia real de al menos (minutos)» e introduce el mínimo; por ejemplo 30. Con 29 minutos y 59 segundos no se completa; con 30 minutos sí.
+Activa el seguimiento de finalización en el sitio y en el curso si todavía no está habilitado. Tras actualizar, en la actividad abre «Finalización de actividad» y selecciona el seguimiento automático por condiciones. Activa «Requerir asistencia real de al menos (minutos)» e introduce el mínimo; por ejemplo 30. Con 29 minutos y 59 segundos no se completa; con 30 minutos sí.
 
 Si solo quieres exigir asistencia, deja desmarcadas las condiciones adicionales de ver actividad y recibir calificación. Si marcas otras condiciones, Moodle exige también su cumplimiento. La regla no modifica la nota y funciona igualmente sin calificación.
 

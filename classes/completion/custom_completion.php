@@ -21,6 +21,7 @@
  * @copyright 2026 RSMAX Consulting
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace mod_zoom\completion;
 
 use core_completion\activity_custom_completion;
