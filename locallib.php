@@ -924,7 +924,11 @@ function zoom_load_meeting($id, $context, $usestarturl = true) {
 
     require_login($course, true, $cm);
 
+    $context = context_module::instance($cm->id);
     require_capability('mod/zoom:view', $context);
+    $userisrealhost = !empty($zoom->corporatepool) ?
+        \mod_zoom\local\corporate_pool::can_start($zoom, $context, (int) $USER->id) :
+        (zoom_get_user_id(false) === $zoom->host_id);
 
     $returns = ['nexturl' => null, 'error' => null];
 
@@ -932,7 +936,7 @@ function zoom_load_meeting($id, $context, $usestarturl = true) {
 
     $userisregistered = false;
     $userisregistering = false;
-    if ($zoom->registration != ZOOM_REGISTRATION_OFF) {
+    if ($zoom->registration != ZOOM_REGISTRATION_OFF && !$userisrealhost) {
         // Check if user already registered.
         $registrantjoinurl = zoom_get_registrant_join_url($USER->email, $zoom->meeting_id, $zoom->webinar);
         $userisregistered = !empty($registrantjoinurl);
@@ -950,19 +954,29 @@ function zoom_load_meeting($id, $context, $usestarturl = true) {
         return $returns;
     }
 
-    $userisrealhost = (zoom_get_user_id(false) === $zoom->host_id);
     $alternativehosts = zoom_get_alternative_host_array_from_string($zoom->alternative_hosts);
     // Lowercase email addresses so that we can do case-insensitive comparisons.
     $userapiidentifier = zoom_get_api_identifier($USER);
     if (filter_var($userapiidentifier, FILTER_VALIDATE_EMAIL) !== false) {
         $userapiidentifier = strtolower($userapiidentifier);
     }
-    $userishost = ($userisrealhost || in_array($userapiidentifier, $alternativehosts, true));
+    $userishost = $userisrealhost || (empty($zoom->corporatepool) &&
+        in_array($userapiidentifier, $alternativehosts, true));
 
     // Check if we should use the start meeting url.
     if ($userisrealhost && $usestarturl) {
         // Important: Only the real host can use this URL, because it joins the meeting as the host user.
-        $starturl = zoom_get_start_url($zoom->meeting_id, $zoom->webinar, $zoom->join_url);
+        if (!empty($zoom->corporatepool)) {
+            require_sesskey();
+            // Fail closed: never disguise a failed host launch as a successful attendee join.
+            $response = zoom_webservice()->get_meeting_webinar_info($zoom->meeting_id, $zoom->webinar);
+            if (empty($response->start_url) || ($response->host_id ?? '') !== $zoom->host_id) {
+                throw new moodle_exception('poolapifailed', 'zoom');
+            }
+            $starturl = $response->start_url;
+        } else {
+            $starturl = zoom_get_start_url($zoom->meeting_id, $zoom->webinar, $zoom->join_url);
+        }
         $returns['nexturl'] = new moodle_url($starturl);
     } else {
         $url = $zoom->join_url;
@@ -1044,7 +1058,7 @@ function zoom_load_meeting($id, $context, $usestarturl = true) {
     } // Otherwise, the get_meetings_report task calculates the grades according to duration.
 
     // Upgrade host upon joining meeting, if host is not Licensed.
-    if ($userishost) {
+    if ($userishost && empty($zoom->corporatepool)) {
         $config = get_config('zoom');
         if (!empty($config->recycleonjoin)) {
             zoom_webservice()->provide_license($zoom->host_id);

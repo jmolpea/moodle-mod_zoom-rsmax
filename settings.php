@@ -37,7 +37,10 @@ if ($hassiteconfig && $ADMIN->fulltree) {
         $notifyclass = notification::NOTIFY_ERROR;
         $errormessage = '';
         try {
-            zoom_get_user(zoom_get_api_identifier($USER));
+            $poolrooms = \mod_zoom\local\corporate_pool::rooms();
+            $identifier = get_config('zoom', 'corporateenabled') && $poolrooms ?
+                array_key_first($poolrooms) : zoom_get_api_identifier($USER);
+            zoom_get_user($identifier);
             $status = 'connectionok';
             $notifyclass = notification::NOTIFY_SUCCESS;
         } catch (webservice_exception $error) {
@@ -56,6 +59,32 @@ if ($hassiteconfig && $ADMIN->fulltree) {
             ''
         ));
     }
+
+    $settings->add(new admin_setting_heading(
+        'zoom/corporateheading',
+        new lang_string('poolheading', 'zoom'),
+        new lang_string('poolnotice', 'zoom')
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'zoom/corporateenabled',
+        new lang_string('poolenabled', 'zoom'),
+        new lang_string('poolenabled_desc', 'zoom'),
+        0
+    ));
+    $settings->add(new admin_setting_configtextarea(
+        'zoom/corporaterooms',
+        new lang_string('poolrooms', 'zoom'),
+        new lang_string('poolrooms_desc', 'zoom'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+    $settings->add(new admin_setting_configtext(
+        'zoom/corporatebuffer',
+        new lang_string('poolbuffer', 'zoom'),
+        new lang_string('poolbuffer_desc', 'zoom'),
+        10,
+        PARAM_INT
+    ));
 
     // Connection settings.
     $settings->add(new admin_setting_heading(

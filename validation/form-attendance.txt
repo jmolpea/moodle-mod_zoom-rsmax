@@ -1,0 +1,5 @@
+checking has_scope(report:read:admin || report:read:list_meeting_participants:admin)
+checking has_scope(dashboard_meetings:read:admin || dashboard:read:list_meeting_participants:admin)
+PASS: real Moodle form contains checkbox, minute field and completion group.
+PASS: missing report scopes throw an explicit error before any HTTP call.
+EXIT:0

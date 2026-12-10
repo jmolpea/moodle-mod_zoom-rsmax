@@ -40,6 +40,9 @@ $PAGE->set_url('/mod/zoom/recreate.php', ['id' => $cm->id]);
 // Create a new meeting with Zoom API to replace the missing one.
 // We will use the logged-in user's Zoom account to recreate,
 // in case the meeting's former owner no longer exists on Zoom.
+if (!empty($zoom->corporatepool)) {
+    throw new moodle_exception('poolrecreate', 'zoom');
+}
 $zoom->host_id = zoom_get_user_id();
 
 $trackingfields = $DB->get_records('zoom_meeting_tracking_fields', ['meeting_id' => $zoom->id]);

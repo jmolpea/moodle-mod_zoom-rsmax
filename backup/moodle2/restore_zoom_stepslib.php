@@ -65,6 +65,9 @@ class restore_activity_structure_step extends \restore_activity_structure_step {
 
         // Either create a new meeting or set meeting as expired.
         try {
+            if (!empty($data->corporatepool)) {
+                throw new moodle_exception('poolrecreate', 'zoom');
+            }
             // FIXME: Do we provide course context? That won't have the right activity names etc.
             $cmid = null;
             $updateddata = zoom_webservice()->create_meeting($data, $cmid);

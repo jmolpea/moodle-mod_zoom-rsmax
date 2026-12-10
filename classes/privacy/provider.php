@@ -89,6 +89,10 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
             'name' => 'privacy:metadata:zoom:name',
         ], 'privacy:metadata:zoom');
 
+        $coll->add_database_table('zoom_pool_hosts', [
+            'userid' => 'privacy:metadata:zoom_pool_hosts:userid',
+            'zoomid' => 'privacy:metadata:zoom_pool_hosts:zoomid',
+        ], 'privacy:metadata:zoom_pool_hosts');
         return $coll;
     }
 
@@ -142,6 +146,13 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
                  WHERE zbp.userid = :userid';
         $contextlist->add_from_sql($sql, $params);
 
+        $contextlist->add_from_sql(
+            "SELECT ctx.id FROM {context} ctx
+            JOIN {course_modules} cm ON cm.id = ctx.instanceid AND ctx.contextlevel = :level
+            JOIN {modules} m ON m.id = cm.module AND m.name = 'zoom'
+            JOIN {zoom_pool_hosts} h ON h.zoomid = cm.instance WHERE h.userid = :userid",
+            ['level' => CONTEXT_MODULE, 'userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -156,6 +167,14 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
         if (!($context instanceof context_module)) {
             return;
         }
+
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT h.userid FROM {zoom_pool_hosts} h
+            JOIN {course_modules} cm ON cm.instance = h.zoomid
+            JOIN {modules} m ON m.id = cm.module AND m.name = 'zoom' WHERE cm.id = :cmid",
+            ['cmid' => $context->instanceid]
+        );
 
         $params = [
             'instanceid' => $context->instanceid,
@@ -207,6 +226,17 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
         }
 
         $user = $contextlist->get_user();
+        foreach ($contextlist->get_contexts() as $poolcontext) {
+            if ($poolcontext instanceof context_module) {
+                $poolcm = get_coursemodule_from_id('zoom', $poolcontext->instanceid);
+                if ($poolcm && $DB->record_exists('zoom_pool_hosts', ['zoomid' => $poolcm->instance, 'userid' => $user->id])) {
+                    writer::with_context($poolcontext)->export_data(
+                        [get_string('poolhosts', 'zoom')],
+                        (object) ['userid' => $user->id, 'zoomid' => $poolcm->instance]
+                    );
+                }
+            }
+        }
 
         [$contextsql, $contextparams] = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
 
@@ -348,6 +378,7 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
 
         // We delete each participant entry manually because deletes do not cascade.
         if ($cm = get_coursemodule_from_id('zoom', $context->instanceid)) {
+            $DB->delete_records('zoom_pool_hosts', ['zoomid' => $cm->instance]);
             $meetingdetails = $DB->get_records('zoom_meeting_details', ['zoomid' => $cm->instance]);
             foreach ($meetingdetails as $meetingdetail) {
                 $DB->delete_records('zoom_meeting_participants', ['detailsid' => $meetingdetail->id]);
@@ -391,6 +422,7 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
             }
 
             if ($cm = get_coursemodule_from_id('zoom', $context->instanceid)) {
+                $DB->delete_records('zoom_pool_hosts', ['zoomid' => $cm->instance, 'userid' => $user->id]);
                 $meetingdetails = $DB->get_records('zoom_meeting_details', ['zoomid' => $cm->instance]);
                 foreach ($meetingdetails as $meetingdetail) {
                     $DB->delete_records('zoom_meeting_participants', ['detailsid' => $meetingdetail->id, 'userid' => $user->id]);
@@ -425,7 +457,15 @@ class provider implements core_userlist_provider, metadata_provider, request_plu
         // Prepare SQL to gather all completed IDs.
         $userids = $userlist->get_userids();
         [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $params = array_merge($inparams, ['contextid' => $context->id, 'modlevel' => CONTEXT_MODULE]);
+        $poolcm = get_coursemodule_from_id('zoom', $context->instanceid);
+        if ($poolcm) {
+            $DB->delete_records_select(
+                'zoom_pool_hosts',
+                "zoomid = :zoomid AND userid $insql",
+                ['zoomid' => $poolcm->instance] + $inparams
+            );
+        }
+        $params = array_merge($inparams, ['contextid'  => $context->id, 'modlevel' => CONTEXT_MODULE]);
 
         $sql = "SELECT zmd.id
                   FROM {zoom_meeting_details} zmd

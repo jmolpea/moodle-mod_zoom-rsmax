@@ -26,6 +26,8 @@ require(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/locallib.php');
 
 require_login();
+header('Cache-Control: no-store, private');
+header('Referrer-Policy: no-referrer');
 
 // Course_module ID.
 $id = required_param('id', PARAM_INT);

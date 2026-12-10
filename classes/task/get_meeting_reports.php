@@ -230,6 +230,8 @@ class get_meeting_reports extends scheduled_task {
         $participant->id = $participant->id ?? $participant->participant_user_id ?? '';
         $participant->user_email = $participant->user_email ?? $participant->email ?? '';
 
+        $sourceemail = trim($participant->user_email);
+
         // Cleanup the name. For some reason # gets into the name instead of a comma.
         $participant->name = str_replace('#', ',', $participant->name);
 
@@ -308,6 +310,8 @@ class get_meeting_reports extends scheduled_task {
             'name' => $name,
             'userid' => $moodleuserid,
             'detailsid' => $detailsid,
+            'attendanceverified' => !empty($moodleuserid) && $sourceemail !== '' &&
+                strcasecmp($sourceemail, (string) $DB->get_field('user', 'email', ['id' => $moodleuserid])) === 0 ? 1 : 0,
             'zoomuserid' => $participant->user_id,
             'uuid' => $participant->id,
             'user_email' => $participant->user_email,
@@ -575,6 +579,13 @@ class get_meeting_reports extends scheduled_task {
             }
 
             // To prevent sending notifications every time the task ran check if there is inserted new records.
+            $previoususers = $DB->get_fieldset_select(
+                'zoom_meeting_participants',
+                'userid',
+                'detailsid = ? AND userid > 0',
+                [$detailsid]
+            );
+            $keptids = [];
             $recordupdated = false;
             foreach ($participants as $rawparticipant) {
                 $this->debugmsg(sprintf(
@@ -597,15 +608,35 @@ class get_meeting_reports extends scheduled_task {
 
                 // Check if the record already exists.
                 if ($record = $DB->get_record('zoom_meeting_participants', $conditions)) {
+                    // Refresh duration and verified source identity when reports are re-imported.
+                    $DB->update_record('zoom_meeting_participants', (object) [
+                        'id' => $record->id, 'duration' => $participant['duration'],
+                        'attendanceverified' => $participant['attendanceverified'],
+                    ]);
                     // The exact record already exists, so do nothing.
+                    $keptids[] = $record->id;
                     $this->debugmsg('Record already exists ' . $record->id);
                 } else {
                     // Insert all new records.
                     $recordid = $DB->insert_record('zoom_meeting_participants', $participant, true);
+                    $keptids[] = $recordid;
                     // At least one new record inserted.
                     $recordupdated = true;
                     $this->debugmsg('Inserted record ' . $recordid);
                 }
+            }
+
+            // A successful paginated response is the current full report for this session.
+            // Remove stale rows when Zoom corrects timestamps or participant attribution.
+            if ($keptids) {
+                [$notin, $params] = $DB->get_in_or_equal($keptids, SQL_PARAMS_NAMED, 'keep', false);
+                $DB->delete_records_select(
+                    'zoom_meeting_participants',
+                    'detailsid = :detailsid AND id ' . $notin,
+                    ['detailsid' => $detailsid] + $params
+                );
+            } else {
+                $DB->delete_records('zoom_meeting_participants', ['detailsid' => $detailsid]);
             }
 
             // If there are new records and the grading method is attendance duration.
@@ -623,6 +654,7 @@ class get_meeting_reports extends scheduled_task {
                 $this->grading_participant_upon_duration($zoomrecord, $detailsid);
             }
 
+            \mod_zoom\local\attendance::refresh($zoomrecord, $previoususers);
             $transaction->allow_commit();
         } catch (dml_exception $exception) {
             $transaction->rollback($exception);

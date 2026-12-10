@@ -63,7 +63,18 @@ class mod_zoom_mod_form extends moodleform_mod {
 
         $isnew = empty($this->_cm);
 
-        $zoomuserid = zoom_get_user_id(false);
+        $poolmode = \mod_zoom\local\corporate_pool::applies($this->current);
+        $zoomuserid = false;
+        if ($poolmode) {
+            require_capability('mod/zoom:reservecorporate', $this->context);
+            $poolrooms = \mod_zoom\local\corporate_pool::rooms();
+            $poolroom = optional_param('poolroom', '', PARAM_ALPHANUMEXT);
+            $poolroom = $this->current->host_id ?? ($poolroom ?: array_key_first($poolrooms));
+            \mod_zoom\local\corporate_pool::room((string) $poolroom);
+            $zoomuserid = $poolroom;
+        } else {
+            $zoomuserid = zoom_get_user_id(false);
+        }
 
         // If creating a new instance, but the Zoom user does not exist.
         if ($isnew && $zoomuserid === false) {
@@ -79,7 +90,7 @@ class mod_zoom_mod_form extends moodleform_mod {
         $scheduleusers = [];
 
         $canschedule = false;
-        if ($zoomuserid !== false) {
+        if (!$poolmode && $zoomuserid !== false) {
             // Get the array of users they can schedule.
             $canschedule = zoom_webservice()->get_schedule_for_users($zoomuserid);
         }
@@ -177,6 +188,34 @@ class mod_zoom_mod_form extends moodleform_mod {
 
         // Add description 'intro' and 'introformat'.
         $this->standard_intro_elements();
+
+        if ($poolmode) {
+            $choices = [];
+            foreach ($poolrooms as $key => $room) {
+                $choices[$key] = $room['name'];
+            }
+            $mform->addElement('select', 'poolroom', get_string('poolroom', 'zoom'), $choices);
+            $mform->setDefault('poolroom', $poolroom);
+            $mform->setType('poolroom', PARAM_ALPHANUMEXT);
+            if (!$isnew) {
+                $mform->hardFreeze('poolroom');
+            }
+            $mform->registerNoSubmitButton('poolsearch');
+            $mform->addElement('submit', 'poolsearch', get_string('poolsearch', 'zoom'));
+            $mform->addElement('static', 'poolnotice', '', get_string('poolnotice', 'zoom'));
+            $mform->addElement(
+                'autocomplete',
+                'poolhosts',
+                get_string('poolhosts', 'zoom'),
+                \mod_zoom\local\corporate_pool::candidates($this->context),
+                ['multiple' => true]
+            );
+            $mform->setType('poolhosts', PARAM_INT);
+            $mform->setDefault('poolhosts', $isnew ? [$USER->id] :
+                \mod_zoom\local\corporate_pool::hosts($this->current->id));
+            $url = new moodle_url('/mod/zoom/rooms.php', ['courseid' => $this->get_course()->id]);
+            $mform->addElement('static', 'poolcalendar', '', html_writer::link($url, get_string('poolcalendar', 'zoom')));
+        }
 
         // Adding the "schedule" fieldset, where all settings relating to date and time are shown.
         $mform->addElement('header', 'schedule', get_string('schedule', 'mod_zoom'));
@@ -320,7 +359,7 @@ class mod_zoom_mod_form extends moodleform_mod {
 
         // Supplementary feature: Webinars.
         // Only show if the admin did not disable this feature completely.
-        if ($config->showwebinars != ZOOM_WEBINAR_DISABLE) {
+        if (!$poolmode && $config->showwebinars != ZOOM_WEBINAR_DISABLE) {
             // If we are creating a new instance.
             if ($isnew) {
                 // Check if the user has a webinar license.
@@ -697,7 +736,7 @@ class mod_zoom_mod_form extends moodleform_mod {
                 count($scheduleusers) > 1 && $allowschedule; // Check if the size is greater than 1 because
                                                              // we add the editing/creating user by default.
         $this->showschedulingprivilege = $showschedulingprivilege;
-        $showalternativehosts = ($config->showalternativehosts != ZOOM_ALTERNATIVEHOSTS_DISABLE);
+        $showalternativehosts = !$poolmode && ($config->showalternativehosts != ZOOM_ALTERNATIVEHOSTS_DISABLE);
         if ($showschedulingprivilege || $showalternativehosts) {
             // Adding the "host" fieldset, where all settings relating to defining the meeting host are shown.
             $mform->addElement('header', 'host', get_string('host', 'mod_zoom'));
@@ -717,7 +756,10 @@ class mod_zoom_mod_form extends moodleform_mod {
                     $mform->addHelpButton('alternative_hosts', 'alternative_hosts', 'zoom');
 
                     // If the admin wants to show the user picker.
-                } else if ($config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER) {
+                } else if (
+                    !\mod_zoom\local\corporate_pool::applies($this->current) &&
+                    $config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER
+                ) {
                     // Get selectable alternative host users based on the capability.
                     $alternativehostschoices = zoom_get_selectable_alternative_hosts_list($this->context);
                     // Create autocomplete widget.
@@ -802,6 +844,10 @@ class mod_zoom_mod_form extends moodleform_mod {
         // Add standard elements, common to all modules.
         $this->standard_coursemodule_elements();
         $this->apply_admin_defaults();
+        if ($poolmode) {
+            $mform->setConstant('recurring', 0);
+            $mform->hardFreeze('recurring');
+        }
 
         // Add standard buttons, common to all modules.
         $this->add_action_buttons();
@@ -836,6 +882,25 @@ class mod_zoom_mod_form extends moodleform_mod {
      */
     public function definition_after_data() {
         parent::definition_after_data();
+        if (\mod_zoom\local\corporate_pool::applies($this->current)) {
+            $mform = $this->_form;
+            $start = (int) $mform->exportValue('start_time');
+            $duration = (int) $mform->exportValue('duration');
+            if ($start && $duration) {
+                $element = $mform->getElement('poolroom');
+                $element->removeOptions();
+                foreach (\mod_zoom\local\corporate_pool::rooms() as $id => $room) {
+                    $busy = \mod_zoom\local\corporate_pool::busy(
+                        $id,
+                        $start,
+                        $duration,
+                        (int) ($this->current->id ?? 0)
+                    );
+                    $element->addOption($room['name'] . ' — ' . get_string($busy ? 'pooloccupied' : 'poolfree', 'zoom'), $id);
+                }
+            }
+            return;
+        }
 
         // Hidden elements cannot render the array values submitted for breakout rooms.
         foreach (['rooms', 'roomsparticipants', 'roomsgroups'] as $fieldname) {
@@ -908,12 +973,24 @@ class mod_zoom_mod_form extends moodleform_mod {
         global $DB;
 
         parent::data_postprocessing($data);
+        if (!empty($data->completionunlocked)) {
+            $suffix = $this->get_suffix();
+            if (
+                empty($data->{'completionattendanceenabled' . $suffix}) ||
+                    (isset($data->completion) && $data->completion != COMPLETION_TRACKING_AUTOMATIC)
+            ) {
+                $data->{'completionattendance' . $suffix} = 0;
+            }
+        }
 
         // Get config.
         $config = get_config('zoom');
 
         // If the admin did show the alternative hosts user picker.
-        if ($config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER) {
+        if (
+            !\mod_zoom\local\corporate_pool::applies($this->current) &&
+                $config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER
+        ) {
             // If there was at least one alternative host selected, process these users.
             if (count($data->alternative_hosts_picker) > 0) {
                 // Populate the alternative_hosts field with a concatenated string of email addresses.
@@ -1009,12 +1086,17 @@ class mod_zoom_mod_form extends moodleform_mod {
         global $DB;
 
         parent::data_preprocessing($defaultvalues);
+        $defaultvalues['completionattendanceenabled' . $this->get_suffix()] =
+            !empty($defaultvalues['completionattendance' . $this->get_suffix()]);
 
         // Get config.
         $config = get_config('zoom');
 
         // If the admin wants to show the alternative hosts user picker.
-        if ($config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER) {
+        if (
+            !\mod_zoom\local\corporate_pool::applies($this->current) &&
+                $config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER
+        ) {
             // If there is at least one alternative host set.
             if (isset($defaultvalues['alternative_hosts']) && strlen($defaultvalues['alternative_hosts']) > 0) {
                 // Populate the alternative_hosts_picker field with an exploded array of email addresses.
@@ -1060,6 +1142,21 @@ class mod_zoom_mod_form extends moodleform_mod {
         global $CFG, $USER;
 
         $errors = parent::validation($data, $files);
+        $suffix = $this->get_suffix();
+        if (
+            !empty($data['completionattendanceenabled' . $suffix]) &&
+                ((int) ($data['completionattendance' . $suffix] ?? 0) < 1 ||
+                 (int) $data['completionattendance' . $suffix] > 9000)
+        ) {
+            $errors['attendancegroup' . $suffix] = get_string('attendanceinvalid', 'zoom');
+        }
+        if (\mod_zoom\local\corporate_pool::applies($this->current)) {
+            try {
+                \mod_zoom\local\corporate_pool::validate((object) $data, (int) ($this->current->id ?? 0));
+            } catch (moodle_exception $error) {
+                $errors['poolroom'] = $error->getMessage();
+            }
+        }
 
         $config = get_config('zoom');
 
@@ -1116,7 +1213,10 @@ class mod_zoom_mod_form extends moodleform_mod {
 
         // Supplementary feature: Alternative hosts.
         // Only validate if the admin did not disable this feature completely.
-        if ($config->showalternativehosts != ZOOM_ALTERNATIVEHOSTS_DISABLE) {
+        if (
+            !\mod_zoom\local\corporate_pool::applies($this->current) &&
+                $config->showalternativehosts != ZOOM_ALTERNATIVEHOSTS_DISABLE
+        ) {
             // If the admin did show the plain input field.
             if ($config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_INPUTFIELD) {
                 // Check if the listed alternative hosts are valid users on Zoom.
@@ -1129,7 +1229,10 @@ class mod_zoom_mod_form extends moodleform_mod {
                 }
 
                 // If the admin did show the user picker.
-            } else if ($config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER) {
+            } else if (
+                !\mod_zoom\local\corporate_pool::applies($this->current) &&
+                $config->showalternativehosts == ZOOM_ALTERNATIVEHOSTS_PICKER
+            ) {
                 // Check if the picked alternative hosts are valid users on Zoom.
                 foreach ($data['alternative_hosts_picker'] as $alternativehost) {
                     if (!(zoom_get_user($alternativehost))) {
@@ -1198,11 +1301,44 @@ class mod_zoom_mod_form extends moodleform_mod {
         if ($data['registration'] != ZOOM_REGISTRATION_OFF) {
             // Recurring meeting validation already handled by hiding registration option where required.
             // Check licensing of the user.
-            if (!zoom_webservice()->is_user_permitted_to_require_registration()) {
+            $registrationhost = \mod_zoom\local\corporate_pool::applies($this->current) ? ($data['poolroom'] ?? '') : null;
+            if (!zoom_webservice()->is_user_permitted_to_require_registration($registrationhost)) {
                 $errors['registration'] = get_string('err_registration', 'mod_zoom');
             }
         }
 
         return $errors;
+    }
+    /**
+     * Add an optional attendance completion rule.
+     * @return array Group element names for Moodle's completion controls.
+     */
+    public function add_completion_rules() {
+        $mform = $this->_form;
+        $suffix = $this->get_suffix();
+        $enabled = 'completionattendanceenabled' . $suffix;
+        $minutes = 'completionattendance' . $suffix;
+        $group = [
+            $mform->createElement('checkbox', $enabled, '', get_string('completionattendance', 'zoom')),
+            $mform->createElement('text', $minutes, '', ['size' => 4, 'aria-label' => get_string('attendanceminutes', 'zoom')]),
+        ];
+        $name = 'attendancegroup' . $suffix;
+        $mform->addGroup($group, $name, '', ' ', false);
+        $mform->setType($minutes, PARAM_INT);
+        $mform->setDefault($minutes, 30);
+        $mform->disabledIf($minutes, $enabled, 'notchecked');
+        $mform->addHelpButton($name, 'completionattendance', 'zoom');
+        return [$name];
+    }
+
+    /**
+     * Detect whether the custom completion requirement is selected.
+     * @param array $data Submitted form data.
+     * @return bool
+     */
+    public function completion_rule_enabled($data) {
+        $suffix = $this->get_suffix();
+        return !empty($data['completionattendanceenabled' . $suffix]) &&
+            !empty($data['completionattendance' . $suffix]);
     }
 }

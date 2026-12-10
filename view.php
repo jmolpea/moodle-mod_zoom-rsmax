@@ -55,10 +55,11 @@ $PAGE->set_heading(format_string($course->fullname, true, ['context' => $context
 $PAGE->requires->js_call_amd("mod_zoom/toggle_text", 'init');
 
 // Get Zoom user ID of current Moodle user.
-$zoomuserid = zoom_get_user_id(false);
+$zoomuserid = empty($zoom->corporatepool) ? zoom_get_user_id(false) : false;
 
 // Check if this user is the (real) host.
-$userisrealhost = ($zoomuserid === $zoom->host_id);
+$userisrealhost = !empty($zoom->corporatepool) ?
+    \mod_zoom\local\corporate_pool::can_start($zoom, $context, (int) $USER->id) : ($zoomuserid === $zoom->host_id);
 
 // Get the alternative hosts of the meeting.
 $alternativehosts = zoom_get_alternative_host_array_from_string($zoom->alternative_hosts);
@@ -69,7 +70,8 @@ $userapiidentifier = zoom_get_api_identifier($USER);
 if (filter_var($userapiidentifier, FILTER_VALIDATE_EMAIL) !== false) {
     $userapiidentifier = strtolower($userapiidentifier);
 }
-$userishost = ($userisrealhost || in_array($userapiidentifier, $alternativehosts, true));
+$userishost = $userisrealhost || (empty($zoom->corporatepool) &&
+    in_array($userapiidentifier, $alternativehosts, true));
 
 // Get host user from Zoom.
 $showrecreate = false;
@@ -230,7 +232,7 @@ if (!$showrecreate) {
 
         $buttonhtml = html_writer::tag('button', $btntext, ['type' => 'submit', 'class' => 'btn btn-primary']);
 
-        $aurl = new moodle_url('/mod/zoom/loadmeeting.php', ['id' => $cm->id]);
+        $aurl = new moodle_url('/mod/zoom/loadmeeting.php', ['id' => $cm->id, 'sesskey' => sesskey()]);
         $buttonhtml .= html_writer::input_hidden_params($aurl);
         $link = html_writer::tag('form', $buttonhtml, ['action' => $aurl->out_omit_querystring(), 'target' => '_blank']);
     } else {

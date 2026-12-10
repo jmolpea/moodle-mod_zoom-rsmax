@@ -58,6 +58,9 @@ class behat_mod_zoom extends behat_base implements Context {
         global $DB;
 
         switch (strtolower($type)) {
+            case 'rooms':
+                $course = $DB->get_record('course', ['shortname' => $identifier], '*', MUST_EXIST);
+                return new moodle_url('/mod/zoom/rooms.php', ['courseid' => $course->id]);
             case 'view':
                 return new moodle_url('/mod/zoom/view.php', [
                     'id' => $this->get_cm_by_meeting_name($identifier)->id,
@@ -92,5 +95,21 @@ class behat_mod_zoom extends behat_base implements Context {
     protected function get_cm_by_meeting_name(string $name): stdClass {
         $meeting = $this->get_meeting_by_name($name);
         return get_coursemodule_from_instance('zoom', $meeting->id, $meeting->course);
+    }
+    /**
+     * Verify an expected access denial, then leave the error page before automatic error checks.
+     *
+     * @Then /^access to the corporate room agenda for "([^"]*)" is denied$/
+     * @param string $shortname Course short name.
+     */
+    public function corporate_agenda_denied(string $shortname): void {
+        global $CFG, $DB;
+        $course = $DB->get_record('course', ['shortname' => $shortname], '*', MUST_EXIST);
+        $this->getSession()->visit($CFG->wwwroot . '/mod/zoom/rooms.php?courseid=' . $course->id);
+        $error = $this->getSession()->getPage()->find('css', '[data-rel="fatalerror"]');
+        if (!$error || strpos($error->getText(), 'Reserve corporate Zoom rooms') === false) {
+            throw new Exception('Expected a corporate reservation permission denial.');
+        }
+        $this->getSession()->visit($CFG->wwwroot . '/course/view.php?id=' . $course->id);
     }
 }

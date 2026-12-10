@@ -1,0 +1,21 @@
+ RUN  Validating mod_zoom
+> Found required file: version.php
+> Found required file: lang/en/zoom.php
+> Found required file: lib.php
+> Found required file: mod_form.php
+> Found required file: view.php
+> Found required file: index.php
+> Found required file: db/install.xml
+> Found required file: db/access.php
+> In lib.php, found function zoom_add_instance
+> In lib.php, found function zoom_update_instance
+> In db/upgrade.php, found function xmldb_zoom_upgrade
+> In lang/en/zoom.php, found language modulename OR pluginname
+> In lang/en/zoom.php, found language zoom:addinstance
+> In db/access.php, found capability mod/zoom:addinstance
+> In db/install.xml, found table zoom
+> In db/install.xml, found table prefixes zoom OR mod_zoom
+> In tests/behat/corporate_rooms.feature, found Behat tag @mod
+> In tests/behat/corporate_rooms.feature, found Behat tag @mod_zoom
+> In tests/behat/view_meeting.feature, found Behat tag @mod
+> In tests/behat/view_meeting.feature, found Behat tag @mod_zoom

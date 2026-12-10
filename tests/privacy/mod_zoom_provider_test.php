@@ -153,7 +153,8 @@ final class mod_zoom_provider_test extends provider_testcase {
         $newcollection = provider::get_metadata($collection);
         $itemcollection = $newcollection->get_collection();
 
-        $this->assertCount(5, $itemcollection);
+        $this->assertCount(6, $itemcollection);
+        $this->assertEquals('zoom_pool_hosts', $itemcollection[5]->get_name());
         $table = reset($itemcollection);
         $table2 = $itemcollection[1];
         $table3 = $itemcollection[2];

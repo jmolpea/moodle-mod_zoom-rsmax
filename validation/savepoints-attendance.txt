@@ -1,0 +1,5 @@
+ RUN  Check upgrade savepoints on mod_zoom
+  - /workspace/scratch/ddd5d152f273/work/zoom/db/upgrade.php: 
+    + found 38 matching 'if' blocks and 'savepoint' calls
+    + versions in upgrade blocks properly ordered
+    + versions in savepoint calls properly matching upgrade blocks

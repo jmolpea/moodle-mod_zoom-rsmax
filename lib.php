@@ -45,6 +45,7 @@ function zoom_supports($feature) {
 
     switch ($feature) {
         case FEATURE_BACKUP_MOODLE2:
+        case FEATURE_COMPLETION_HAS_RULES:
         case FEATURE_COMPLETION_TRACKS_VIEWS:
         case FEATURE_GRADE_HAS_GRADE:
         case FEATURE_GROUPINGS:
@@ -67,6 +68,20 @@ function zoom_supports($feature) {
  * @return int The id of the newly inserted zoom record
  */
 function zoom_add_instance(stdClass $zoom, ?mod_zoom_mod_form $mform = null) {
+    if (\mod_zoom\local\corporate_pool::applies(new stdClass())) {
+        return \mod_zoom\local\corporate_pool::save($zoom, $mform, false);
+    }
+    $zoom->corporatepool = 0;
+    return zoom_add_instance_standard($zoom, $mform);
+}
+
+/**
+ * Execute the upstream add workflow after corporate reservation checks.
+ * @param stdClass $zoom Meeting data.
+ * @param mod_zoom_mod_form|null $mform Activity form.
+ * @return mixed Standard callback result.
+ */
+function zoom_add_instance_standard(stdClass $zoom, ?mod_zoom_mod_form $mform = null) {
     global $CFG, $DB;
     require_once($CFG->dirroot . '/mod/zoom/locallib.php');
 
@@ -149,6 +164,22 @@ function zoom_add_instance(stdClass $zoom, ?mod_zoom_mod_form $mform = null) {
  * @return boolean Success/Failure
  */
 function zoom_update_instance(stdClass $zoom, ?mod_zoom_mod_form $mform = null) {
+    global $DB;
+    $old = $DB->get_record('zoom', ['id' => $zoom->instance ?? $zoom->id], '*', MUST_EXIST);
+    if (\mod_zoom\local\corporate_pool::applies($old)) {
+        return \mod_zoom\local\corporate_pool::save($zoom, $mform, true);
+    }
+    $zoom->corporatepool = 0;
+    return zoom_update_instance_standard($zoom, $mform);
+}
+
+/**
+ * Execute the upstream update workflow after corporate reservation checks.
+ * @param stdClass $zoom Meeting data.
+ * @param mod_zoom_mod_form|null $mform Activity form.
+ * @return mixed Standard callback result.
+ */
+function zoom_update_instance_standard(stdClass $zoom, ?mod_zoom_mod_form $mform = null) {
     global $CFG, $DB;
     require_once($CFG->dirroot . '/mod/zoom/locallib.php');
 
@@ -425,6 +456,7 @@ function zoom_delete_instance($id) {
     zoom_calendar_item_delete($zoom);
     zoom_grade_item_delete($zoom);
 
+    $DB->delete_records('zoom_pool_hosts', ['zoomid' => $zoom->id]);
     $DB->delete_records('zoom', ['id' => $zoom->id]);
 
     // Delete breakout rooms.
@@ -1333,12 +1365,13 @@ function zoom_get_coursemodule_info($coursemodule) {
     global $DB;
 
     $dbparams = ['id' => $coursemodule->instance];
-    $fields = 'id, intro, introformat, start_time, recurring, recurrence_type, duration';
+    $fields = 'id, intro, introformat, start_time, recurring, recurrence_type, duration, completionattendance';
     if (!$zoom = $DB->get_record('zoom', $dbparams, $fields)) {
         return false;
     }
 
     $result = new cached_cm_info();
+    $result->customdata['customcompletionrules']['completionattendance'] = (int) $zoom->completionattendance;
 
     if ($coursemodule->showdescription) {
         // Convert intro to html. Do not filter cached version, filters run at display time.

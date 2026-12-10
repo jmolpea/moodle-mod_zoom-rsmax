@@ -1,0 +1,11 @@
+Moodle 4.5.15+ (Build: 20261021), cae172ee4aeec1d7a6eaba7bb5ae12a5f0fe3772
+Php: 8.3.6, mariadb: 10.11.14, OS: Linux 6.18.57 x86_64
+PHPUnit 9.6.34 by Sebastian Bergmann and contributors.
+
+................................................................. 65 / 69 ( 94%)
+....                                                              69 / 69 (100%)
+
+Time: 02:02.882, Memory: 91.00 MB
+
+OK (69 tests, 264 assertions)
+EXIT:0

@@ -845,7 +845,15 @@ class webservice {
      */
     public function create_meeting($zoom, $cmid) {
         // Provide license if needed.
-        $this->provide_license($zoom->host_id);
+        if (!empty($zoom->corporatepool)) {
+            \mod_zoom\local\corporate_pool::room($zoom->host_id);
+            $user = $this->get_user($zoom->host_id);
+            if (!$user || (int) $user->type !== 2) {
+                throw new \moodle_exception('poolnotlicensed', 'zoom');
+            }
+        } else {
+            $this->provide_license($zoom->host_id);
+        }
 
         // Classic: meeting:write:admin.
         // Granular: meeting:write:meeting:admin.
@@ -1001,8 +1009,7 @@ class webservice {
                 'type' => 'past',
             ];
         } else {
-            mtrace('Missing OAuth scopes required for reports.');
-            return [];
+            throw new moodle_exception('attendancereportscopes', 'zoom');
         }
 
         $url = $apitype . '/' . $meetingtype . '/' . $meetinguuid . '/participants';
@@ -1413,12 +1420,13 @@ class webservice {
     }
 
     /**
-     * Returns whether or not the current user is permitted to create a meeting/webinar that requires registration.
+     * Returns whether a user can create a meeting/webinar that requires registration.
+     * @param string|null $identifier Optional corporate Zoom host ID.
      * @return boolean
      */
-    public function is_user_permitted_to_require_registration() {
+    public function is_user_permitted_to_require_registration(?string $identifier = null) {
         global $USER;
-        $zoomuser = zoom_get_user(zoom_get_api_identifier($USER));
+        $zoomuser = zoom_get_user($identifier ?? zoom_get_api_identifier($USER));
         if ($zoomuser && $zoomuser->type == ZOOM_USER_TYPE_PRO) {
             return true;
         }
