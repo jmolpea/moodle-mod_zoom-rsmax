@@ -1,7 +1,8 @@
 # Validación de v5.5.2-rsmax.1 — 10 de diciembre de 2026
 
 Componente mod_zoom. Versión 2026110601. Base comunitaria v5.5.2 (2026110600).
-Entorno: Moodle 4.5.17 (Build: 20261207), PHP 8.3.33 y MariaDB 10.11.16, local aislado.
+Entorno local aislado: Moodle 4.5.17 (Build: 20261207), PHP 8.3.33 y MariaDB 10.11.16.
+Integración continua: GitHub Actions, https://github.com/jmolpea/moodle-mod_zoom-rsmax/actions
 
 ## Qué es esta versión
 
@@ -24,6 +25,13 @@ Ajustes necesarios para que ambas cosas convivan:
 
 ## Resultados
 
+En GitHub Actions (moodle-plugin-ci), todo correcto en las cuatro combinaciones: Moodle 4.5 con MariaDB y
+PHP 8.1, Moodle 5.2 con MariaDB y PHP 8.3, Moodle 5.3 con PostgreSQL y PHP 8.3, y la rama de desarrollo con
+PostgreSQL y PHP 8.4. Pasos: sintaxis PHP, Moodle Code Checker sin avisos, PHPDoc, validate, savepoints,
+plantillas (mustache), Grunt, PHPUnit y Behat.
+
+En local:
+
 - Actualización real desde la v5.5.2 original (2026110600): correcta. Campos, índice, tabla y permisos de la
   adaptación creados. Comprobación de esquema de Moodle: «Database structure is ok».
 - Actualización real desde v5.5.1-rsmax.3-beta (2026110100): correcta, sin duplicar nada. Esquema correcto.
@@ -31,18 +39,14 @@ Ajustes necesarios para que ambas cosas convivan:
   las de la adaptación (salas corporativas, asistencia, privacidad).
 - Behat, etiqueta @mod_zoom, Chrome: 3 escenarios, 23 pasos, OK. Incluye la agenda de salas corporativas.
 - Sintaxis PHP: 73 archivos sin errores.
-- Moodle Code Checker: sin errores. Un aviso, en una línea del proyecto original que la adaptación no
-  modifica (settings.php, uso de `$CFG->admin`); está igual en la v5.5.2.
+- Moodle Code Checker: sin errores ni avisos. La v5.5.2 original da un aviso en settings.php (uso de
+  `$CFG->admin`); la línea se conserva idéntica y el aviso se silencia con un comentario.
 - PHPDoc (moodlecheck): sin incidencias.
 - Plugin CI validate y savepoints: correctos.
 - PHPMD: solo avisos informativos en un archivo de pruebas del proyecto original.
 
 ## No ejecutado
 
-- La matriz de GitHub Actions (Moodle 5.2, 5.3 y rama de desarrollo; PostgreSQL). Solo se ha validado en
-  Moodle 4.5 con MariaDB.
-- Comprobaciones de plantillas (mustache) y Grunt: la adaptación no modifica plantillas ni JavaScript; son
-  los de la v5.5.2.
 - Pruebas contra Zoom real. Las pruebas automáticas usan servicios simulados y no llegan a llamar a Zoom al
   crear reuniones. Sigue pendiente la prueba de integración en TEST descrita en GUIA_SALAS_CORPORATIVAS.md:
   crear una reunión en una sala corporativa, comprobar su propietario en Zoom, iniciarla desde Moodle como
