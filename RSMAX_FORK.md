@@ -50,6 +50,7 @@ Aquí es donde puede haber conflictos al actualizar. Cada cambio es pequeño y e
 | Archivo | Cambio de RSMAX |
 | --- | --- |
 | `version.php` | Versión, release, Moodle 4.5 como mínimo, madurez beta |
+| `.github/workflows/ci.yml` | La matriz del proyecto original sin Moodle 4.1, que la adaptación no admite |
 | `db/install.xml` | Campos `zoom.corporatepool`, `zoom.completionattendance`, `zoom_meeting_participants.attendanceverified`; índice `hosttime`; tabla `zoom_pool_hosts` |
 | `db/upgrade.php` | Un único bloque final, idempotente, que crea lo anterior |
 | `db/access.php` | Permisos `mod/zoom:reservecorporate` y `mod/zoom:starthost` |
@@ -119,7 +120,7 @@ La carpeta es un repositorio git con el historial completo del proyecto original
   seguridad y privacidad de esa versión. Sin cambios funcionales en la adaptación. Ajustes de
   integración: el anfitrión de una sala corporativa se conserva frente a la nueva regla comunitaria
   que fija el anfitrión en el alta; el bloque de actualización de base de datos pasa a ser único e
-  idempotente; la matriz de integración continua es la del proyecto original.
+  idempotente; la matriz de integración continua es la del proyecto original sin Moodle 4.1.
 - **v5.5.1-rsmax.3-beta (2026110100).** Última entrega sobre la v5.5.1.
 - **beta 2 (2026103000).** Finalización por minutos de asistencia.
 - **beta 1 (2026102700).** Salas corporativas.

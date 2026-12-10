@@ -20,7 +20,7 @@ Ajustes necesarios para que ambas cosas convivan:
 - La actualización de base de datos es un único bloque, numerado 2026110601, que comprueba la existencia
   de cada elemento antes de crearlo. Funciona igual viniendo de la v5.5.2 original que de una entrega
   anterior de esta adaptación.
-- La matriz de integración continua es la del proyecto original.
+- La matriz de integración continua es la del proyecto original sin Moodle 4.1, que la adaptación no admite.
 
 ## Resultados
 

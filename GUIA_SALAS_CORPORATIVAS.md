@@ -76,7 +76,7 @@ No se han usado credenciales reales ni iniciado reuniones reales durante el desa
 
 Se conservan GPL v3 o posterior y las atribuciones del proyecto original. Las ampliaciones son de RSMAX Consulting, 2026.
 La integración continua incluye lint PHP, Moodle Code Checker, PHPDoc/moodlecheck, validación, savepoints, PHPUnit, Behat y comprobaciones heredadas de plantillas/Grunt.
-La matriz preparada es la del proyecto original (Moodle 4.5, 5.2, 5.3 y la rama de desarrollo). Esta matriz no se ha ejecutado en GitHub; la validación local es la descrita en INFORME_VALIDACION.md.
+La matriz es la del proyecto original sin Moodle 4.1 (Moodle 4.5, 5.2, 5.3 y la rama de desarrollo) y se ejecuta en GitHub Actions; el resultado está en INFORME_VALIDACION.md.
 Para publicar un fork como ficha independiente se necesita un componente único y adaptar tablas, capacidades, rutas y migración. Este paquete conserva mod_zoom deliberadamente para actualizar la instalación existente.
 
 ## Finalización por asistencia
