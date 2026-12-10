@@ -32,6 +32,8 @@ if ($hassiteconfig && $ADMIN->fulltree) {
     require_once($CFG->dirroot . '/mod/zoom/locallib.php');
 
     // Test whether connection works and display result to user.
+    // RSMAX: silence the coding-standard notice only; this line is the community code, unchanged.
+    // phpcs:ignore moodle.Deprecations.DeprecatedCFGProperties.DeprecatedCFGProperty
     if (!CLI_SCRIPT && $PAGE->url == $CFG->wwwroot . '/' . $CFG->admin . '/settings.php?section=' . $settings->name) {
         $status = 'connectionfailed';
         $notifyclass = notification::NOTIFY_ERROR;

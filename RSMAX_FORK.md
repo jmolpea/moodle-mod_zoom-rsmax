@@ -53,7 +53,7 @@ Aquí es donde puede haber conflictos al actualizar. Cada cambio es pequeño y e
 | `db/install.xml` | Campos `zoom.corporatepool`, `zoom.completionattendance`, `zoom_meeting_participants.attendanceverified`; índice `hosttime`; tabla `zoom_pool_hosts` |
 | `db/upgrade.php` | Un único bloque final, idempotente, que crea lo anterior |
 | `db/access.php` | Permisos `mod/zoom:reservecorporate` y `mod/zoom:starthost` |
-| `settings.php` | Tres ajustes de salas corporativas; la prueba de conexión usa una sala del catálogo si el modo está activo |
+| `settings.php` | Tres ajustes de salas corporativas; la prueba de conexión usa una sala del catálogo si el modo está activo; dos líneas de comentario sobre la condición de la prueba de conexión para silenciar un aviso de estilo del código original (`$CFG->admin`) |
 | `lang/en/zoom.php` | Textos nuevos (`pool*`, `attendance*`, `completionattendance*`, permisos y privacidad) |
 | `lib.php` | `zoom_add_instance` y `zoom_update_instance` deciden el flujo y delegan en `zoom_*_instance_standard` (el código original, renombrado); en el alta, el anfitrión de una sala corporativa no se sustituye por el usuario actual; borrado de designaciones; regla de finalización en `zoom_supports` y `zoom_get_coursemodule_info` |
 | `mod_form.php` | Selector de sala, personal designado, disponibilidad; se ocultan webinars, anfitriones alternativos y recurrencia en modo corporativo; regla de finalización por asistencia |
@@ -97,6 +97,11 @@ La carpeta es un repositorio git con el historial completo del proyecto original
    - `locallib.php`, `zoom_load_meeting`: que el inicio corporativo siga exigiendo designación,
      permiso y sesskey.
    - `classes/task/get_meeting_reports.php`: que sigan el borrado de obsoletos y el refresco.
+   - `settings.php`, aviso de estilo de `$CFG->admin`: la línea del proyecto original no está modificada,
+     solo lleva encima un comentario `phpcs:ignore` para que la integración continua no falle. Si la
+     versión nueva ya corrige esa línea, quedarse con la del proyecto original y borrar los dos
+     comentarios de RSMAX. Si no la corrige y git marca conflicto, conservar la línea nueva del original
+     y volver a poner los comentarios encima.
 5. `version.php`: versión comunitaria nueva + 1 y release `vX.Y.Z-rsmax.1`.
 6. `db/upgrade.php`: mantener el bloque de RSMAX al final y **cambiar su número** (en la condición y
    en el savepoint) a la versión nueva. Es idempotente; así se ejecuta tanto en sitios que vienen de
